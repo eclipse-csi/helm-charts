@@ -16,7 +16,7 @@ image:
   # -- Image pull policy
   pullPolicy: IfNotPresent
   # -- Image tag (defaults to the chart appVersion if empty). Kept explicit so Dependabot can track new otterdog releases; the dependabot-chart-bump workflow keeps appVersion in sync.
-  tag: "1.8.0"
+  tag: "1.9.0"
 
 # -- Image pull secrets
 imagePullSecrets: []
@@ -67,12 +67,21 @@ config:
   # -- Minimum number of seconds between two evaluations of the same blueprint for an organization.
   # Calls to /internal/check (see `policies.schedule`) within that interval skip the blueprint.
   blueprintCheckInterval: 3600
+  # -- Number of seconds the pull request digests of an organization, read from GitHub, are kept in redis: every
+  # interval and time range of the statistics is derived from them, so this is how stale the statistics may get.
+  # Set to 0 to disable caching, which makes every page load query GitHub again.
+  pullRequestStatisticsCacheTtl: 86400
   # -- Number of worker processes of the webapp (hypercorn). The concurrency limits below apply to each of them.
   workers: 4
   # -- Maximum number of installation tasks (refresh of the configuration, pull requests, policies and blueprints of
   # an organization) running concurrently in each worker process, e.g. when calling /internal/init.
   # Higher values speed up the refresh at the cost of memory usage and load on GitHub. Must be at least 1.
   maxConcurrentInstallationTasks: 10
+  # -- Maximum number of REST requests sent concurrently to GitHub by the sync check of a pull request, which retrieves
+  # the live settings of the whole organization with the installation token of the GitHub App. Higher values speed up
+  # the check at the risk of hitting the secondary rate limits of GitHub. Must be at least 1. Ignored by otterdog 1.8.0
+  # and earlier.
+  checkSyncMaxConcurrentRequests: 20
   # -- Base URL of the otterdog documentation, linked from the examples of the playground
   # (optional — the webapp defaults to `https://csi.eclipse.dev/otterdog/`)
   documentationUrl: ""
@@ -82,6 +91,12 @@ config:
   # -- Maximum number of playground validations running concurrently in each worker process, the other ones being
   # rejected until one completes. Must be at least 1.
   playgroundMaxConcurrentValidations: 4
+  # -- Base URL of the project pages, the project id of an organization being appended to it
+  projectsBaseUrl: "https://projects.eclipse.org/projects/"
+  # -- Secret key signing the session cookies (optional; ignored when vault.enabled, see Vault key `otterdog_secret_key`).
+  # When empty, each worker process generates a random one at startup: sessions are then lost on restart and not shared
+  # between workers (`config.workers`) or replicas, so set it when GitHub OAuth login is enabled.
+  secretKey: ""
 
 initJob:
   # -- Run a Helm post-install/post-upgrade hook Job that calls /internal/init
@@ -101,8 +116,15 @@ policies:
 github:
   # -- GitHub admin teams
   adminTeams: "otterdog-admins"
+  # -- Comma-separated list of team slugs or regexes (matched via re.search) whose members' approvals satisfy the
+  # "required approvals" check for auto-merge, e.g. "project-leads,.*-committers$". Can be overridden per organization.
+  approvalTeams: "project-leads$"
+  # -- GitHub OAuth app client ID. When empty, the GitHub login is disabled.
+  oauthClientId: ""
+  # -- GitHub OAuth app client secret (ignored when vault.enabled, see Vault key `github_oauth_client_secret`)
+  oauthClientSecret: ""
   # -- GitHub webhook endpoint
-  webhookEndpoint: /github-webhook/receive""
+  webhookEndpoint: "/github-webhook/receive"
   # -- GitHub webhook secret
   webhookSecret: ""
   # -- GitHub webhook validation context
@@ -120,6 +142,8 @@ github:
 #   github_webhook_secret   → <release>-webhook-secret          (key: github_webhook_secret)
 #   github_app_key          → <release>-app-private-key         (key: github_app_key)
 #   dependency_track_token  → <release>-dependency-track-token  (key: dependency_track_token)
+#   otterdog_secret_key        → <release>-secret-key           (key: otterdog_secret_key, optional)
+#   github_oauth_client_secret → <release>-oauth-client-secret  (key: github_oauth_client_secret, optional)
 #   mongodb_app_password    → <release>-mongo-uri               (key: mongo_uri, app-user URI built by VSO template)
 #   mongodb_app_password    → <release>-mongodb-app-credentials        (keys: CUSTOM_USER/CUSTOM_PASSWORD/CUSTOM_DB)
 #   mongodb_root_password   → <release>-mongodb-credentials     (key: mongodb_root_password, used to create the app user)
