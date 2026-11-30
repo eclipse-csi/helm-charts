@@ -172,7 +172,6 @@ The following keys must exist in that Vault entry:
 | `otterdog_config_token` | `<release>-config-token` | env `OTTERDOG_CONFIG_TOKEN` |
 | `github_webhook_secret` | `<release>-webhook-secret` | env `GITHUB_WEBHOOK_SECRET` |
 | `github_app_key` | `<release>-app-private-key` | file `/run/secrets/app-private-key/app.key` (env `GITHUB_APP_PRIVATE_KEY`) |
-| `dependency_track_token` | `<release>-dependency-track-token` | env `DEPENDENCY_TRACK_TOKEN` |
 | `otterdog_secret_key` (optional) | `<release>-secret-key` | env `SECRET_KEY`; when missing, each worker process generates a random one |
 | `github_oauth_client_secret` (optional) | `<release>-oauth-client-secret` | env `GITHUB_OAUTH_CLIENT_SECRET`, only needed with `github.oauthClientId` |
 | `mongodb_root_password` | `<release>-mongodb-root-credentials` | MongoDB subchart root password; also embedded in `MONGO_URI` when no `mongodb.customUsers` are configured |
@@ -227,8 +226,6 @@ Notes:
 | config.configRepo | string | `".otterdog"` | GitHub repo hosting the otterdog.json, e.g. (https://github.com/MyOrg/.otterdog) |
 | config.configPath | string | `"/app/otterdog.json"` | Path to the otterdog.json, e.g. otterdog.json |
 | config.configToken | string | `""` | A valid GitHub token, no need for any permissions, just for rate limit purposes |
-| config.dependencyTrackUrl | string | `""` | Dependency-Track URL |
-| config.dependencyTrackToken | string | `""` | A valid Dependency-Track token, no need for any permissions, just for rate limit purposes |
 | config.blueprintCheckInterval | int | `3600` | Minimum number of seconds between two evaluations of the same blueprint for an organization. Calls to /internal/check (see `policies.schedule`) within that interval skip the blueprint. |
 | config.pullRequestStatisticsCacheTtl | int | `86400` | Number of seconds the pull request digests of an organization, read from GitHub, are kept in redis: every interval and time range of the statistics is derived from them, so this is how stale the statistics may get. Set to 0 to disable caching, which makes every page load query GitHub again. |
 | config.workers | int | `4` | Number of worker processes of the webapp (hypercorn). The concurrency limits below apply to each of them. |
