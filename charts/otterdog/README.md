@@ -172,7 +172,6 @@ The following keys must exist in that Vault entry:
 | `otterdog_config_token` | `<release>-config-token` | env `OTTERDOG_CONFIG_TOKEN` |
 | `github_webhook_secret` | `<release>-webhook-secret` | env `GITHUB_WEBHOOK_SECRET` |
 | `github_app_key` | `<release>-app-private-key` | file `/run/secrets/app-private-key/app.key` (env `GITHUB_APP_PRIVATE_KEY`) |
-| `dependency_track_token` | `<release>-dependency-track-token` | env `DEPENDENCY_TRACK_TOKEN` |
 | `mongodb_root_password` | `<release>-mongodb-root-credentials` | MongoDB subchart root password; also embedded in `MONGO_URI` when no `mongodb.customUsers` are configured |
 | `mongodb_app_password` | `<release>-mongodb-app-credentials` (key `CUSTOM_PASSWORD`) and `<release>-mongo-uri` (env `MONGO_URI`) | MongoDB app user password |
 | `valkey_password` | `<release>-valkey-credentials` | Valkey subchart password (used by the `valkey` sub-chart itself via `auth.existingSecret`/`auth.existingSecretPasswordKey`); only synced when `valkey.enabled` and `valkey.auth.enabled` |
@@ -225,8 +224,6 @@ Notes:
 | config.configRepo | string | `".otterdog"` | GitHub repo hosting the otterdog.json, e.g. (https://github.com/MyOrg/.otterdog) |
 | config.configPath | string | `"/app/otterdog.json"` | Path to the otterdog.json, e.g. otterdog.json |
 | config.configToken | string | `""` | A valid GitHub token, no need for any permissions, just for rate limit purposes |
-| config.dependencyTrackUrl | string | `""` | Dependency-Track URL |
-| config.dependencyTrackToken | string | `""` | A valid Dependency-Track token, no need for any permissions, just for rate limit purposes |
 | config.blueprintCheckInterval | int | `3600` | Minimum number of seconds between two evaluations of the same blueprint for an organization. Calls to /internal/check (see `policies.schedule`) within that interval skip the blueprint. |
 | config.workers | int | `4` | Number of worker processes of the webapp (hypercorn). The concurrency limits below apply to each of them. |
 | config.maxConcurrentInstallationTasks | int | `10` | Maximum number of installation tasks (refresh of the configuration, pull requests, policies and blueprints of an organization) running concurrently in each worker process, e.g. when calling /internal/init. Higher values speed up the refresh at the cost of memory usage and load on GitHub. Must be at least 1. |

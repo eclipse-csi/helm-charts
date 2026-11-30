@@ -111,13 +111,6 @@ spec:
                 secretKeyRef:
                   name: {{ include "otterdog.secret.configToken" . }}
                   key: otterdog_config_token
-            - name: DEPENDENCY_TRACK_URL
-              value: {{ .Values.config.dependencyTrackUrl | quote }}
-            - name: DEPENDENCY_TRACK_TOKEN
-              valueFrom:
-                secretKeyRef:
-                  name: {{ include "otterdog.secret.dependencyTrackToken" . }}
-                  key: dependency_track_token
             - name: BLUEPRINT_CHECK_INTERVAL
               value: {{ .Values.config.blueprintCheckInterval | quote }}
             - name: HYPERCORN_WORKERS

@@ -60,10 +60,6 @@ config:
   configPath: "/app/otterdog.json"
   # -- A valid GitHub token, no need for any permissions, just for rate limit purposes
   configToken: ""
-  # -- Dependency-Track URL
-  dependencyTrackUrl: ""
-  # -- A valid Dependency-Track token, no need for any permissions, just for rate limit purposes
-  dependencyTrackToken: ""
   # -- Minimum number of seconds between two evaluations of the same blueprint for an organization.
   # Calls to /internal/check (see `policies.schedule`) within that interval skip the blueprint.
   blueprintCheckInterval: 3600
@@ -119,7 +115,6 @@ github:
 #   otterdog_config_token   → <release>-config-token            (key: otterdog_config_token)
 #   github_webhook_secret   → <release>-webhook-secret          (key: github_webhook_secret)
 #   github_app_key          → <release>-app-private-key         (key: github_app_key)
-#   dependency_track_token  → <release>-dependency-track-token  (key: dependency_track_token)
 #   mongodb_app_password    → <release>-mongo-uri               (key: mongo_uri, app-user URI built by VSO template)
 #   mongodb_app_password    → <release>-mongodb-app-credentials        (keys: CUSTOM_USER/CUSTOM_PASSWORD/CUSTOM_DB)
 #   mongodb_root_password   → <release>-mongodb-credentials     (key: mongodb_root_password, used to create the app user)

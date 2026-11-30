@@ -250,13 +250,6 @@ Name of the Kubernetes Secret holding the GitHub App private key.
 {{- end -}}
 
 {{/*
-Name of the Kubernetes Secret holding the Dependency-Track API token.
-*/}}
-{{- define "otterdog.secret.dependencyTrackToken" -}}
-{{- printf "%s-dependency-track-token" (include "webapp.fullname" .) -}}
-{{- end -}}
-
-{{/*
 Name of the Kubernetes Secret holding the MongoDB URI.
 */}}
 {{- define "otterdog.secret.mongoUri" -}}
