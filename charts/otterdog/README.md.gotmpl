@@ -162,7 +162,8 @@ The following keys must exist in that Vault entry:
 | `otterdog_config_token` | `<release>-config-token` | env `OTTERDOG_CONFIG_TOKEN` |
 | `github_webhook_secret` | `<release>-webhook-secret` | env `GITHUB_WEBHOOK_SECRET` |
 | `github_app_key` | `<release>-app-private-key` | file `/run/secrets/app-private-key/app.key` (env `GITHUB_APP_PRIVATE_KEY`) |
-| `dependency_track_token` | `<release>-dependency-track-token` | env `DEPENDENCY_TRACK_TOKEN` |
+| `otterdog_secret_key` (optional) | `<release>-secret-key` | env `SECRET_KEY`; when missing, each worker process generates a random one |
+| `github_oauth_client_secret` (optional) | `<release>-oauth-client-secret` | env `GITHUB_OAUTH_CLIENT_SECRET`, only needed with `github.oauthClientId` |
 | `mongodb_root_password` | `<release>-mongodb-root-credentials` | MongoDB subchart root password; also embedded in `MONGO_URI` when no `mongodb.customUsers` are configured |
 | `mongodb_app_password` | `<release>-mongodb-app-credentials` (key `CUSTOM_PASSWORD`) and `<release>-mongo-uri` (env `MONGO_URI`) | MongoDB app user password |
 | `valkey_password` | `<release>-valkey-credentials` | Valkey subchart password (used by the `valkey` sub-chart itself via `auth.existingSecret`/`auth.existingSecretPasswordKey`); only synced when `valkey.enabled` and `valkey.auth.enabled` |
