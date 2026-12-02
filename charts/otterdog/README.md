@@ -1,6 +1,6 @@
 # otterdog
 
-![Version: 1.9.0][version-badge] <!-- x-release-please-version -->
+![Version: 1.9.1][version-badge] <!-- x-release-please-version -->
 ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square)
 ![AppVersion: 1.9.0](https://img.shields.io/badge/AppVersion-1.9.0-informational?style=flat-square)
 
@@ -20,8 +20,8 @@ Kubernetes: `>=1.23.0-0`
 | Repository | Name | Version |
 |------------|------|---------|
 | https://eclipse-csi.github.io/helm-charts | ghproxy | 0.6.0 |
-| oci://registry-1.docker.io/cloudpirates | mongodb | 0.18.15 |
-| oci://registry-1.docker.io/cloudpirates | valkey | 0.25.11 |
+| oci://registry-1.docker.io/cloudpirates | mongodb | 0.20.0 |
+| oci://registry-1.docker.io/cloudpirates | valkey | 0.25.13 |
 
 ## Installation
 
@@ -341,5 +341,5 @@ Notes:
 | ghproxy.enabled | bool | `true` | Enable ghproxy |
 
 <!-- x-release-please-start-version -->
-[version-badge]: https://img.shields.io/badge/Version-1.9.0%2Dinformational?style=flat-square
+[version-badge]: https://img.shields.io/badge/Version-1.9.1%2Dinformational?style=flat-square
 <!-- x-release-please-end -->
