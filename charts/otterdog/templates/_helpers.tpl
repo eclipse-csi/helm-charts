@@ -126,7 +126,7 @@ Override with config.valkeyUri.
 {{- else -}}
 {{- $pass := .Values.config.valkeyPassword -}}
 {{- if and (not $pass) .Values.valkey.auth.enabled -}}
-{{- $pass = .Values.valkey.auth.password -}}
+{{- $pass = include "otterdog.valkey.inlinePassword" (list . (.Values.config.valkeyUsername | default "default")) -}}
 {{- end -}}
 {{- $user := .Values.config.valkeyUsername | default (ternary "default" "" (not (empty $pass))) -}}
 {{- $auth := "" -}}
@@ -136,6 +136,53 @@ Override with config.valkeyUri.
 {{- $auth = printf "%s@" $user -}}
 {{- end -}}
 {{- printf "redis://%s%s:%s" $auth (include "otterdog.valkey.host" .) (include "otterdog.valkey.port" .) -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
+Inline password of a Valkey ACL user (valkey.auth.aclUsers.<user>.password), empty when it has none.
+Usage: include "otterdog.valkey.inlinePassword" (list $ "<user>")
+*/}}
+{{- define "otterdog.valkey.inlinePassword" -}}
+{{- $root := index . 0 -}}
+{{- $users := $root.Values.valkey.auth.aclUsers | default dict -}}
+{{- $user := get $users (index . 1) | default dict -}}
+{{- get $user "password" | default "" -}}
+{{- end -}}
+
+{{/*
+Fails on Valkey values that the valkey subchart would accept but that leave Valkey and REDIS_URI with
+different passwords, or Valkey with the inline default password instead of the one of a Secret.
+*/}}
+{{- define "otterdog.valkey.validate" -}}
+{{- if and .Values.valkey.enabled .Values.valkey.auth.enabled -}}
+{{- $auth := .Values.valkey.auth -}}
+{{- $existingSecret := $auth.usersExistingSecret | default "" -}}
+{{- $defaultPassword := include "otterdog.valkey.inlinePassword" (list . "default") -}}
+{{- $defaultUser := get ($auth.aclUsers | default dict) "default" | default dict -}}
+{{- /* Keys of the cloudpirates/valkey chart, used up to otterdog chart 1.9.1 */ -}}
+{{- if and $auth.password (ne (toString $auth.password) $defaultPassword) (not $existingSecret) -}}
+{{- fail "valkey.auth.password is no longer used by the valkey subchart: set valkey.auth.aclUsers.default.password instead (see the upgrade note in the chart README)" -}}
+{{- end -}}
+{{- if and (or $auth.existingSecret $auth.existingSecretPasswordKey) (not $existingSecret) -}}
+{{- fail "valkey.auth.existingSecret/existingSecretPasswordKey are no longer used by the valkey subchart: set valkey.auth.usersExistingSecret and valkey.auth.aclUsers.default.passwordKey instead, with valkey.auth.aclUsers.default.password: null (see the upgrade note in the chart README)" -}}
+{{- end -}}
+{{- if $existingSecret -}}
+{{- /* The valkey subchart falls back to the inline password when the key is missing from the Secret */ -}}
+{{- if $defaultPassword -}}
+{{- fail "valkey.auth.usersExistingSecret is set: also set valkey.auth.aclUsers.default.password: null, otherwise Valkey falls back to that inline password when the key is missing from the Secret" -}}
+{{- end -}}
+{{- if .Values.vault.enabled -}}
+{{- $vaultSecret := printf "%s-valkey-credentials" (include "webapp.fullname" .) -}}
+{{- if or (ne (tpl $existingSecret .) $vaultSecret) (ne (toString (get $defaultUser "passwordKey")) "valkey_password") -}}
+{{- fail (printf "vault.enabled: REDIS_URI uses the Vault key valkey_password, so Valkey must read it from the Secret synced by VSO: set valkey.auth.usersExistingSecret to %q and valkey.auth.aclUsers.default.passwordKey to \"valkey_password\"" $vaultSecret) -}}
+{{- end -}}
+{{- else if not (or .Values.config.valkeyUri .Values.config.valkeyPassword) -}}
+{{- fail "valkey.auth.usersExistingSecret is set: also set config.valkeyPassword (or config.valkeyUri), REDIS_URI cannot read the password from that Secret" -}}
+{{- end -}}
+{{- else if .Values.vault.enabled -}}
+{{- fail (printf "vault.enabled: REDIS_URI uses the Vault key valkey_password, so Valkey must read it from the Secret synced by VSO: set valkey.auth.usersExistingSecret to %q, valkey.auth.aclUsers.default.passwordKey to \"valkey_password\" and valkey.auth.aclUsers.default.password to null" (printf "%s-valkey-credentials" (include "webapp.fullname" .))) -}}
+{{- end -}}
 {{- end -}}
 {{- end -}}
 

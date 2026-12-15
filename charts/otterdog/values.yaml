@@ -389,24 +389,64 @@ mongodb:
     # -- Size of the PVC
     size: 8Gi
 
+# Valkey subchart: the official chart of the Valkey project (https://github.com/valkey-io/valkey-helm).
+# Valkey only holds data that otterdog rebuilds after a restart: caches (GitHub responses, installation
+# tokens, pull request statistics) and short-lived leases. It runs standalone and without persistence,
+# which the chart deploys as a Deployment: its ReplicaSet creates a new pod as soon as the old one is
+# marked for deletion, e.g. when its node is lost, whereas a StatefulSet waits until the old pod is gone.
 valkey:
-  # -- Enable Valkey subchart (cloudpirates/valkey OCI chart)
+  # -- Enable Valkey subchart (valkey-io/valkey chart)
   enabled: true
   auth:
-    # -- Enable Valkey authentication
+    # -- Enable Valkey authentication (ACL users)
     enabled: true
-    password: "changeme"
-    # existingSecret: '{{ printf "%s-valkey-credentials" .Release.Name }}'
-    # existingSecretPasswordKey: "valkey_password"
-  ## @section Persistence
+    # -- Valkey users, each with the password `password` or, with `usersExistingSecret`, the key
+    # `passwordKey` of that Secret. `default` must be defined when auth is enabled, which also keeps
+    # `auth.aclConfig` from replacing these users. otterdog connects as `config.valkeyUsername`
+    # (`default` when empty), with the inline password of that user unless `config.valkeyPassword` is set.
+    # @default -- user `default` with all permissions and password `changeme`
+    aclUsers:
+      default:
+        permissions: "~* &* +@all"
+        password: "changeme"
+    # With vault.enabled, Valkey must read the password from the Secret synced by VSO (Vault key
+    # `valkey_password`), without falling back to the inline one; rendering fails otherwise. The Secret is
+    # named `<otterdog fullname>-valkey-credentials`, i.e. `<release>-valkey-credentials` when the release
+    # name contains `otterdog` (the error message gives the expected name):
+    # usersExistingSecret: '{{ printf "%s-valkey-credentials" .Release.Name }}'
+    # aclUsers:
+    #   default:
+    #     password: null
+    #     passwordKey: valkey_password
+    # Without Vault, `usersExistingSecret` also needs `config.valkeyPassword`, as REDIS_URI cannot read
+    # the password from that Secret.
+  # -- Raw configuration appended to valkey.conf: disables the RDB snapshots, which Valkey takes by
+  # default (AOF is off by default)
+  extraConfig: 'save ""'
+  # -- Strategy of the Valkey Deployment: Recreate never runs two Valkey pods behind the Service during
+  # a rollout
+  deploymentStrategy: Recreate
+  serviceAccount:
+    # -- Create a ServiceAccount for Valkey. When false, the pod runs with the `default` ServiceAccount of
+    # the namespace, as with the chart used up to 1.9.1 (on OpenShift, it keeps the SCC granted to it for
+    # the fixed UID of Valkey); its token is not mounted either way.
+    create: false
   persistence:
-    ## @param persistence.enabled Enable persistence using Persistent Volume Claims
-    enabled: true
-    ## @param persistence.size Persistent Volume size
-    size: 8Gi
-    ## @param persistence.accessModes Persistent Volume access modes
-    accessModes:
-      - ReadWriteOnce
+    # -- Store the Valkey data in a PersistentVolumeClaim; when false, it lives in an emptyDir and is lost
+    # with the pod
+    enabled: false
+  # -- Tolerations of the Valkey pod. Kubernetes adds the `not-ready` and `unreachable` ones with
+  # `tolerationSeconds: 300` when they are missing; they are lowered here to replace the pod 30s after
+  # its node is reported not ready or unreachable.
+  tolerations:
+    - key: node.kubernetes.io/not-ready
+      operator: Exists
+      effect: NoExecute
+      tolerationSeconds: 30
+    - key: node.kubernetes.io/unreachable
+      operator: Exists
+      effect: NoExecute
+      tolerationSeconds: 30
 
 ghproxy:
   # -- Enable ghproxy
