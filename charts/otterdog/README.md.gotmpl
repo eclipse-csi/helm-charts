@@ -53,6 +53,24 @@ helm upgrade otterdog eclipse-csi/{{ template "chart.name" . }} \
   --namespace otterdog -f my-values.yaml
 ```
 
+> **Upgrading from 1.9.1 or earlier:** the `valkey` sub-chart is now the official chart of
+> the Valkey project, which runs Valkey as a Deployment without persistence, still with the
+> `default` ServiceAccount of the namespace. Its authentication is set through ACL users:
+>
+> - replace `valkey.auth.password` with `valkey.auth.aclUsers.default.password`;
+> - replace `valkey.auth.existingSecret` / `valkey.auth.existingSecretPasswordKey` with
+>   `valkey.auth.usersExistingSecret` / `valkey.auth.aclUsers.default.passwordKey`, and set
+>   `valkey.auth.aclUsers.default.password: null`: otherwise Valkey falls back to the
+>   inline default password when the key is missing from the Secret.
+>
+> Rendering fails when the old keys are still set alone, or when Valkey and `REDIS_URI`
+> would not use the same password. The upgrade replaces the Valkey StatefulSet, whose
+> cache is lost. Helm creates the new Deployment before deleting the StatefulSet: to keep
+> both pods from being behind the Service for a few seconds, scale the StatefulSet to 0
+> first. The upgrade leaves the PVC `data-<valkey fullname>-0` behind
+> (`data-<release>-valkey-0` unless `valkey.fullnameOverride` is set): delete it once the
+> upgrade is done.
+
 Uninstall the release:
 
 ```console
@@ -166,7 +184,7 @@ The following keys must exist in that Vault entry:
 | `github_oauth_client_secret` (optional) | `<release>-oauth-client-secret` | env `GITHUB_OAUTH_CLIENT_SECRET`, only needed with `github.oauthClientId` |
 | `mongodb_root_password` | `<release>-mongodb-root-credentials` | MongoDB subchart root password; also embedded in `MONGO_URI` when no `mongodb.customUsers` are configured |
 | `mongodb_app_password` | `<release>-mongodb-app-credentials` (key `CUSTOM_PASSWORD`) and `<release>-mongo-uri` (env `MONGO_URI`) | MongoDB app user password |
-| `valkey_password` | `<release>-valkey-credentials` | Valkey subchart password (used by the `valkey` sub-chart itself via `auth.existingSecret`/`auth.existingSecretPasswordKey`); only synced when `valkey.enabled` and `valkey.auth.enabled` |
+| `valkey_password` | `<release>-valkey-credentials` | Password of the Valkey user `default`, read by the `valkey` sub-chart once `valkey.auth.usersExistingSecret` is set to this Secret, `valkey.auth.aclUsers.default.passwordKey` to `valkey_password` and `valkey.auth.aclUsers.default.password` to `null` (required: rendering fails otherwise, see the `valkey.auth.aclUsers` value); only synced when `valkey.enabled` and `valkey.auth.enabled` |
 | `valkey_password` | `<release>-valkey-uri` (env `REDIS_URI`) | Same password, embedded in the app's `REDIS_URI` when `valkey.auth.enabled`; when `valkey.auth.enabled: false`, `REDIS_URI` is still created but with no credentials |
 
 Notes:

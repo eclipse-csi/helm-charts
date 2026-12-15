@@ -1,6 +1,6 @@
 # otterdog
 
-![Version: 1.9.1][version-badge] <!-- x-release-please-version -->
+![Version: 1.9.2][version-badge] <!-- x-release-please-version -->
 ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square)
 ![AppVersion: 1.9.0](https://img.shields.io/badge/AppVersion-1.9.0-informational?style=flat-square)
 
@@ -20,8 +20,8 @@ Kubernetes: `>=1.23.0-0`
 | Repository | Name | Version |
 |------------|------|---------|
 | https://eclipse-csi.github.io/helm-charts | ghproxy | 0.6.0 |
+| https://valkey.io/valkey-helm/ | valkey | 1.1.0 |
 | oci://registry-1.docker.io/cloudpirates | mongodb | 0.20.0 |
-| oci://registry-1.docker.io/cloudpirates | valkey | 0.25.13 |
 
 ## Installation
 
@@ -62,6 +62,24 @@ Upgrade an existing release:
 helm upgrade otterdog eclipse-csi/otterdog \
   --namespace otterdog -f my-values.yaml
 ```
+
+> **Upgrading from 1.9.1 or earlier:** the `valkey` sub-chart is now the official chart of
+> the Valkey project, which runs Valkey as a Deployment without persistence, still with the
+> `default` ServiceAccount of the namespace. Its authentication is set through ACL users:
+>
+> - replace `valkey.auth.password` with `valkey.auth.aclUsers.default.password`;
+> - replace `valkey.auth.existingSecret` / `valkey.auth.existingSecretPasswordKey` with
+>   `valkey.auth.usersExistingSecret` / `valkey.auth.aclUsers.default.passwordKey`, and set
+>   `valkey.auth.aclUsers.default.password: null`: otherwise Valkey falls back to the
+>   inline default password when the key is missing from the Secret.
+>
+> Rendering fails when the old keys are still set alone, or when Valkey and `REDIS_URI`
+> would not use the same password. The upgrade replaces the Valkey StatefulSet, whose
+> cache is lost. Helm creates the new Deployment before deleting the StatefulSet: to keep
+> both pods from being behind the Service for a few seconds, scale the StatefulSet to 0
+> first. The upgrade leaves the PVC `data-<valkey fullname>-0` behind
+> (`data-<release>-valkey-0` unless `valkey.fullnameOverride` is set): delete it once the
+> upgrade is done.
 
 Uninstall the release:
 
@@ -176,7 +194,7 @@ The following keys must exist in that Vault entry:
 | `github_oauth_client_secret` (optional) | `<release>-oauth-client-secret` | env `GITHUB_OAUTH_CLIENT_SECRET`, only needed with `github.oauthClientId` |
 | `mongodb_root_password` | `<release>-mongodb-root-credentials` | MongoDB subchart root password; also embedded in `MONGO_URI` when no `mongodb.customUsers` are configured |
 | `mongodb_app_password` | `<release>-mongodb-app-credentials` (key `CUSTOM_PASSWORD`) and `<release>-mongo-uri` (env `MONGO_URI`) | MongoDB app user password |
-| `valkey_password` | `<release>-valkey-credentials` | Valkey subchart password (used by the `valkey` sub-chart itself via `auth.existingSecret`/`auth.existingSecretPasswordKey`); only synced when `valkey.enabled` and `valkey.auth.enabled` |
+| `valkey_password` | `<release>-valkey-credentials` | Password of the Valkey user `default`, read by the `valkey` sub-chart once `valkey.auth.usersExistingSecret` is set to this Secret, `valkey.auth.aclUsers.default.passwordKey` to `valkey_password` and `valkey.auth.aclUsers.default.password` to `null` (required: rendering fails otherwise, see the `valkey.auth.aclUsers` value); only synced when `valkey.enabled` and `valkey.auth.enabled` |
 | `valkey_password` | `<release>-valkey-uri` (env `REDIS_URI`) | Same password, embedded in the app's `REDIS_URI` when `valkey.auth.enabled`; when `valkey.auth.enabled: false`, `REDIS_URI` is still created but with no credentials |
 
 Notes:
@@ -332,14 +350,16 @@ Notes:
 | mongodb.persistence.storageClass | string | `""` | StorageClass for the PVC (empty = cluster default) |
 | mongodb.persistence.accessMode | string | `"ReadWriteOnce"` | Access mode for the PVC |
 | mongodb.persistence.size | string | `"8Gi"` | Size of the PVC |
-| valkey.enabled | bool | `true` | Enable Valkey subchart (cloudpirates/valkey OCI chart) |
-| valkey.auth.enabled | bool | `true` | Enable Valkey authentication |
-| valkey.auth.password | string | `"changeme"` |  |
-| valkey.persistence.enabled | bool | `true` |  |
-| valkey.persistence.size | string | `"8Gi"` |  |
-| valkey.persistence.accessModes[0] | string | `"ReadWriteOnce"` |  |
+| valkey.enabled | bool | `true` | Enable Valkey subchart (valkey-io/valkey chart) |
+| valkey.auth.enabled | bool | `true` | Enable Valkey authentication (ACL users) |
+| valkey.auth.aclUsers | object | user `default` with all permissions and password `changeme` | Valkey users, each with the password `password` or, with `usersExistingSecret`, the key `passwordKey` of that Secret. `default` must be defined when auth is enabled, which also keeps `auth.aclConfig` from replacing these users. otterdog connects as `config.valkeyUsername` (`default` when empty), with the inline password of that user unless `config.valkeyPassword` is set. |
+| valkey.extraConfig | string | `"save \"\""` | Raw configuration appended to valkey.conf: disables the RDB snapshots, which Valkey takes by default (AOF is off by default) |
+| valkey.deploymentStrategy | string | `"Recreate"` | Strategy of the Valkey Deployment: Recreate never runs two Valkey pods behind the Service during a rollout |
+| valkey.serviceAccount.create | bool | `false` | Create a ServiceAccount for Valkey. When false, the pod runs with the `default` ServiceAccount of the namespace, as with the chart used up to 1.9.1 (on OpenShift, it keeps the SCC granted to it for the fixed UID of Valkey); its token is not mounted either way. |
+| valkey.persistence.enabled | bool | `false` | Store the Valkey data in a PersistentVolumeClaim; when false, it lives in an emptyDir and is lost with the pod |
+| valkey.tolerations | list | `[{"effect":"NoExecute","key":"node.kubernetes.io/not-ready","operator":"Exists","tolerationSeconds":30},{"effect":"NoExecute","key":"node.kubernetes.io/unreachable","operator":"Exists","tolerationSeconds":30}]` | Tolerations of the Valkey pod. Kubernetes adds the `not-ready` and `unreachable` ones with `tolerationSeconds: 300` when they are missing; they are lowered here to replace the pod 30s after its node is reported not ready or unreachable. |
 | ghproxy.enabled | bool | `true` | Enable ghproxy |
 
 <!-- x-release-please-start-version -->
-[version-badge]: https://img.shields.io/badge/Version-1.9.1%2Dinformational?style=flat-square
+[version-badge]: https://img.shields.io/badge/Version-1.9.2%2Dinformational?style=flat-square
 <!-- x-release-please-end -->
